@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -60,137 +59,137 @@
     <div id="cart-items"></div>
     <h2>Total: ₱<span id="total-price">0.00</span></h2>
 
-
     <div class="buttons">
         <button id="clear-cart">Clear Cart</button>
         <button id="buy-all">Buy All</button>
-
     </div>
 </div>
 
 <script>
+document.addEventListener("DOMContentLoaded", function () {
+    // render cart items (from localStorage 'cart')
+    updateCartDisplay();
 
-    document.addEventListener("DOMContentLoaded", function () {
-        updateCartDisplay();
-
-        document.getElementById("clear-cart").addEventListener("click", function () {
+    // Clear cart button
+    const clearBtn = document.getElementById("clear-cart");
+    if (clearBtn) {
+        clearBtn.addEventListener("click", function () {
             localStorage.removeItem("cart");
             updateCartDisplay();
         });
-
-        document.getElementById("buy-all").addEventListener("click", function () {
-            let cart = JSON.parse(localStorage.getItem("cart")) || [];
-            const checkboxes = document.querySelectorAll(".item-checkbox");
-            let selectedItems = [];
-
-            checkboxes.forEach((checkbox, idx) => {
-                if (checkbox.checked) {
-                    selectedItems.push(cart[idx]);
-                }
-            });
-
-            if (selectedItems.length === 0) {
-                alert("Please select items to buy.");
-                return;
-            }
-
-            fetch("save_cart.php", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(selectedItems)
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status === "success") {
-                    alert("Selected items purchased!");
-                    // Remove only selected items from cart
-                    const remainingItems = cart.filter((_, i) => !checkboxes[i].checked);
-                    localStorage.setItem("cart", JSON.stringify(remainingItems));
-                    updateCartDisplay();
-                    window.location.href = "/ProjectShoes/payment.php";
-                } else {
-                    alert("Failed to process order.");
-                }
-            })
-            .catch(err => {
-                console.error("Error:", err);
-                alert("Error processing order.");
-            });
-        });
-
-    });
-
-        function updateCartDisplay() {
-        let cart = JSON.parse(localStorage.getItem("cart")) || [];
-        let cartItemsContainer = document.getElementById("cart-items");
-        cartItemsContainer.innerHTML = "";
-
-        cart.forEach((item, index) => {
-            let quantity = item.quantity || 1;
-            let cleanPrice = parseFloat(String(item.price).replace("₱", "").replace(",", ""));
-            let itemTotal = cleanPrice * quantity;
-
-            cartItemsContainer.innerHTML += `
-                <div class="cart-item">
-                    <input type="checkbox" class="item-checkbox" data-index="${index}">
-                    <div class="cart-item-image">
-                        <img src="${item.img}" width="50">
-                    </div>
-                    <div class="cart-item-details">
-                        <p><strong>${item.name}</strong></p>
-                        <p>Size: ${item.size}</p>
-                        <p>${item.price} × ${quantity}</p>
-                        <p>Total: ₱${itemTotal.toFixed(2)}</p>
-                        <button class="remove-item" data-index="${index}">Remove</button>
-                    </div>
-                </div> 
-            `;
-        });
-
-        // Attach event listeners to checkboxes
-        document.querySelectorAll(".item-checkbox").forEach((checkbox) => {
-            checkbox.addEventListener("change", calculateTotal);
-        });
-
-        // Attach event listeners to remove buttons
-        document.querySelectorAll(".remove-item").forEach((button) => {
-            button.addEventListener("click", function () {
-                removeFromCart(this.getAttribute("data-index"));
-            });
-        });
-
-        // Reset total on initial load
-        calculateTotal();
     }
 
-    function calculateTotal() {
-    let cart = JSON.parse(localStorage.getItem("cart")) || [];
-    let checkboxes = document.querySelectorAll(".item-checkbox");
+    const buyAllBtn = document.getElementById("buy-all");
+
+    buyAllBtn.addEventListener("click", function () {
+        const cart = JSON.parse(localStorage.getItem("cart") || "[]");
+        const checkboxes = document.querySelectorAll(".item-checkbox");
+
+        // Filter cart items that are checked
+        const selectedItems = [];
+        checkboxes.forEach((checkbox, index) => {
+        if (checkbox.checked) {
+            selectedItems.push(cart[index]);
+        }
+    });
+
+    if (selectedItems.length === 0) {
+        alert("Please select at least one item to buy.");
+        return; // Stop redirect
+    }
+
+        // ✅ Save all items for checkout
+        localStorage.setItem("checkout_items", JSON.stringify(cart));
+
+        console.log("checkout_items set:", localStorage.getItem("checkout_items"));
+
+        // ✅ Redirect to payment page
+        window.location.href = "payment.php";
+    });
+});
+    // Buy selected items button
+
+
+// Renders the cart items and attaches per-item listeners
+function updateCartDisplay() {
+    const cart = JSON.parse(localStorage.getItem("cart")) || [];
+    const cartItemsContainer = document.getElementById("cart-items");
+    if (!cartItemsContainer) return;
+    cartItemsContainer.innerHTML = "";
+
+    cart.forEach((item, index) => {
+        const quantity = item.quantity || 1;
+        const cleanPrice = parseFloat(String(item.price).replace(/[^0-9.-]+/g, "")) || 0;
+        const itemTotal = cleanPrice * quantity;
+
+        cartItemsContainer.innerHTML += `
+            <div class="cart-item" data-index="${index}">
+                <input type="checkbox" class="item-checkbox" data-index="${index}">
+                <div class="cart-item-image">
+                    <img src="${item.img}" width="50" alt="">
+                </div>
+                <div class="cart-item-details">
+                    <p><strong>${escapeHtml(item.name)}</strong></p>
+                    <p>Size: ${escapeHtml(item.size)}</p>
+                    <p>${item.price} × ${quantity}</p>
+                    <p>Total: ₱${itemTotal.toFixed(2)}</p>
+                    <button class="remove-item" data-index="${index}">Remove</button>
+                </div>
+            </div>
+        `;
+    });
+
+    // Attach checkbox listeners to recalc total
+    document.querySelectorAll(".item-checkbox").forEach((checkbox) => {
+        checkbox.addEventListener("change", calculateTotal);
+    });
+
+    // Attach remove listeners
+    document.querySelectorAll(".remove-item").forEach((button) => {
+        button.addEventListener("click", function () {
+            const idx = parseInt(this.getAttribute("data-index"));
+            removeFromCart(idx);
+        });
+    });
+
+    // initial total
+    calculateTotal();
+}
+
+function calculateTotal() {
+    const cart = JSON.parse(localStorage.getItem("cart")) || [];
+    const checkboxes = document.querySelectorAll(".item-checkbox");
     let total = 0;
 
     checkboxes.forEach((checkbox, index) => {
         if (checkbox.checked) {
-            let item = cart[index];
-            let quantity = item.quantity || 1;
-            let cleanPrice = parseFloat(String(item.price).replace("₱", "").replace(",", ""));
+            const item = cart[index];
+            if (!item) return;
+            const quantity = item.quantity || 1;
+            const cleanPrice = parseFloat(String(item.price).replace(/[^0-9.-]+/g, "")) || 0;
             total += cleanPrice * quantity;
         }
     });
 
-    document.getElementById("total-price").innerText = total.toFixed(2);
+    const totalEl = document.getElementById("total-price");
+    if (totalEl) totalEl.innerText = total.toFixed(2);
 }
 
-
-
-    function removeFromCart(index) {
-        let cart = JSON.parse(localStorage.getItem("cart")) || [];
+function removeFromCart(index) {
+    const cart = JSON.parse(localStorage.getItem("cart")) || [];
+    if (index >= 0 && index < cart.length) {
         cart.splice(index, 1);
         localStorage.setItem("cart", JSON.stringify(cart));
-        updateCartDisplay();
     }
+    updateCartDisplay();
+}
 
+// small helper to avoid injecting unescaped strings
+function escapeHtml(str) {
+    if (typeof str !== 'string') return '';
+    return str.replace(/[&<>"']/g, function(m) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]); });
+}
 </script>
-
 
 
 </body>

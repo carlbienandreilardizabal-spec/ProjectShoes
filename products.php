@@ -546,21 +546,27 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       // Click to submit rating
-      star.addEventListener("click", () => {
+            star.addEventListener("click", () => {
         const rating = star.dataset.value;
 
-        // AJAX request to PHP
         fetch("submit_review.php", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: `product_id=${productId}&rating=${rating}`
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: `product_id=${productId}&rating=${rating}`
         })
-        .then(res => res.text())
+        .then(res => res.json())
         .then(data => {
-          messageBox.innerHTML = `<small style="color:green;">Thanks for rating ${rating} stars!</small>`;
+            if (data.success) {
+            messageBox.innerHTML = `<small style="color:green;">Thanks for rating ${rating} stars!</small>`;
+            setTimeout(() => {
+                location.reload(); // 🔄 auto refresh the page after 1.5s
+            }, 0);
+            } else {
+            messageBox.innerHTML = `<small style="color:red;">${data.error}</small>`;
+            }
         })
-        .catch(err => {
-          messageBox.innerHTML = `<small style="color:red;">Error submitting review</small>`;
+        .catch(() => {
+            messageBox.innerHTML = `<small style="color:red;">Error submitting review</small>`;
         });
       });
     });

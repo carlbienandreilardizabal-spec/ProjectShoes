@@ -2,10 +2,9 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
+include 'dbconnect.php'; // make sure this file defines $conn
 
-
-
-include 'dbconnect.php'; // make sure this file has your $conn setup
+header('Content-Type: application/json');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $product_id = intval($_POST['product_id'] ?? 0);
@@ -34,17 +33,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                        WHERE id = $product_id";
 
             if ($conn->query($update) === TRUE) {
-                header("Location: products.php");
-                exit;
+                echo json_encode([
+                    'success' => true,
+                    'average' => round($new_average, 1),
+                    'count'   => $new_count
+                ]);
             } else {
-                echo "Database update failed: " . $conn->error;
+                echo json_encode([
+                    'success' => false,
+                    'error' => 'Database update failed: ' . $conn->error
+                ]);
             }
         } else {
-            echo "Product not found!";
+            echo json_encode(['success' => false, 'error' => 'Product not found']);
         }
     } else {
-        echo "Invalid product or rating.";
+        echo json_encode(['success' => false, 'error' => 'Invalid product or rating']);
     }
 } else {
-    echo "Invalid request method.";
+    echo json_encode(['success' => false, 'error' => 'Invalid request method']);
 }
+?>
